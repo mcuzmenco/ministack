@@ -1494,6 +1494,7 @@ def test_s3_eventbridge_notification(s3, sqs, eb):
     assert "Messages" in msgs and len(msgs["Messages"]) > 0
     body = json.loads(msgs["Messages"][0]["Body"])
     assert body["source"] == "aws.s3"
+    assert body["detail-type"] == "Object Created"
     assert body["detail"]["bucket"]["name"] == "s3-eb-bkt"
     assert body["detail"]["object"]["key"] == "hello.txt"
 
@@ -2186,6 +2187,7 @@ def test_s3_eventbridge_notification_on_delete(s3, sqs, eb):
     assert "Messages" in msgs and len(msgs["Messages"]) > 0
     body = json.loads(msgs["Messages"][0]["Body"])
     assert body["source"] == "aws.s3"
+    assert body["detail-type"] == "Object Deleted"
     assert body["detail"]["bucket"]["name"] == bucket
     assert body["detail"]["object"]["key"] == "del-test.txt"
 

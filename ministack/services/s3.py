@@ -1625,6 +1625,33 @@ def _key_matches_filter(key: str, prefix: str | None, suffix: str | None) -> boo
     return True
 
 
+# Maps S3 notification event-name prefixes to the EventBridge detail-type
+# that real AWS emits. See:
+# https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html
+_S3_EVENT_TO_EB_DETAIL_TYPE = {
+    "s3:ObjectCreated:": "Object Created",
+    "s3:ObjectRemoved:": "Object Deleted",
+    "s3:ObjectRestore:Post": "Object Restore Initiated",
+    "s3:ObjectRestore:Completed": "Object Restore Completed",
+    "s3:ObjectRestore:Delete": "Object Restore Expired",
+    "s3:ObjectTagging:Put": "Object Tags Added",
+    "s3:ObjectTagging:Delete": "Object Tags Deleted",
+    "s3:ObjectAcl:Put": "Object ACL Updated",
+    "s3:LifecycleExpiration:": "Object Access Tier Changed",
+    "s3:IntelligentTiering": "Object Access Tier Changed",
+    "s3:Replication:": "Object Created",
+}
+
+
+def _s3_event_to_eb_detail_type(event_name: str) -> str:
+    """Convert an S3 notification event name to the corresponding EventBridge detail-type."""
+    for prefix, detail_type in _S3_EVENT_TO_EB_DETAIL_TYPE.items():
+        if event_name.startswith(prefix):
+            return detail_type
+    # Fallback: strip prefix and collapse
+    return event_name.removeprefix("s3:").split(":")[0].replace("Object", "Object ")
+
+
 def _fire_s3_event(
     bucket_name: str, key: str, event_name: str, size: int = 0, etag: str = ""
 ) -> None:
@@ -1706,7 +1733,7 @@ def _fire_s3_event(
                 eb_event = {
                     "EventId": request_id,
                     "Source": "aws.s3",
-                    "DetailType": event_name.replace("s3:", "Object ").replace(":", " ").replace("*", ""),
+                    "DetailType": _s3_event_to_eb_detail_type(event_name),
                     "Detail": json.dumps({
                         "version": "0",
                         "bucket": {"name": bucket_name},
